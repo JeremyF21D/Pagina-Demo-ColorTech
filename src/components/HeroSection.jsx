@@ -9,14 +9,28 @@ export default function HeroSection() {
   const videoRef = useRef(null);
   const [videoEnded, setVideoEnded] = useState(false);
 
-  // Garantiza reproducción inmediata al montar; si iOS la bloquea (ej. ahorro de batería), muestra el logo directo
+  // Fuerza muted/playsinline en el DOM y arranca en montaje o al primer gesto táctil/scroll en iOS
   useEffect(() => {
     const video = videoRef.current;
-    if (video && !videoEnded) {
-      video.play().catch(() => {
-        setVideoEnded(true);
-      });
-    }
+    if (!video || videoEnded) return;
+
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
+
+    const tryPlay = () => {
+      video.play().catch(() => {});
+    };
+
+    tryPlay();
+    window.addEventListener('touchstart', tryPlay, { once: true, passive: true });
+    window.addEventListener('scroll', tryPlay, { once: true, passive: true });
+
+    return () => {
+      window.removeEventListener('touchstart', tryPlay);
+      window.removeEventListener('scroll', tryPlay);
+    };
   }, [videoEnded]);
 
   return (
