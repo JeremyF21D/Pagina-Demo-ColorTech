@@ -4,41 +4,52 @@ import { ArrowRight } from 'lucide-react';
 import { SectionReveal, RevealItem } from './SectionReveal';
 
 const ease = [0.16, 1, 0.3, 1];
+const GIF_DURATION = 4800;
 
 export default function HeroSection() {
   const videoRef = useRef(null);
+  const [videoStarted, setVideoStarted] = useState(false);
+  const [useGifFallback, setUseGifFallback] = useState(false);
   const [videoEnded, setVideoEnded] = useState(false);
 
-  // Fuerza muted/playsinline en el DOM y arranca en montaje o al primer gesto táctil/scroll en iOS
+  // Intenta reproducir el video; si iOS lo bloquea (Modo Ahorro de Batería), desmonta <video> y usa el GIF animado
   useEffect(() => {
+    if (videoEnded || useGifFallback) return;
     const video = videoRef.current;
-    if (!video || videoEnded) return;
+    if (!video) return;
 
     video.muted = true;
     video.defaultMuted = true;
     video.setAttribute('muted', '');
     video.setAttribute('playsinline', '');
 
-    const tryPlay = () => {
-      video.play().catch(() => {});
-    };
+    const playPromise = video.play();
+    if (playPromise !== undefined) {
+      playPromise
+        .then(() => {
+          setVideoStarted(true);
+        })
+        .catch(() => {
+          setUseGifFallback(true);
+        });
+    }
+  }, [videoEnded, useGifFallback]);
 
-    tryPlay();
-    window.addEventListener('touchstart', tryPlay, { once: true, passive: true });
-    window.addEventListener('scroll', tryPlay, { once: true, passive: true });
-
-    return () => {
-      window.removeEventListener('touchstart', tryPlay);
-      window.removeEventListener('scroll', tryPlay);
-    };
-  }, [videoEnded]);
+  // Si está en modo GIF fallback (iOS ahorro de batería), al terminar su duración pasa al logo estático
+  useEffect(() => {
+    if (!useGifFallback || videoEnded) return;
+    const timer = setTimeout(() => {
+      setVideoEnded(true);
+    }, GIF_DURATION);
+    return () => clearTimeout(timer);
+  }, [useGifFallback, videoEnded]);
 
   return (
     <section
       id="inicio"
       className="relative min-h-[75vh] lg:min-h-screen flex flex-col justify-center bg-canvas overflow-hidden"
     >
-      {/* ── Full-bleed background: video (1 sola vez) → logo estático (onEnded) en móvil y escritorio ── */}
+      {/* ── Full-bleed background: video / GIF fallback (1 sola vez) → logo estático ── */}
       <div className="block absolute inset-0 w-full h-full pointer-events-none">
         <AnimatePresence mode="wait">
           {videoEnded ? (
@@ -50,6 +61,17 @@ export default function HeroSection() {
               animate={{ opacity: 0.95 }}
               transition={{ duration: 0.7, ease }}
               className="absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:right-[13%] w-[300px] sm:w-[360px] lg:w-[440px] aspect-square rounded-full object-cover mix-blend-lighten"
+            />
+          ) : useGifFallback ? (
+            <motion.img
+              key="gif-fallback"
+              src="/hero-animation.gif"
+              alt=""
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.5, ease }}
+              className="absolute inset-0 lg:inset-y-0 lg:right-0 lg:left-auto w-full lg:w-[68%] h-full object-cover lg:object-contain object-center mix-blend-lighten"
             />
           ) : (
             <motion.div
@@ -69,8 +91,11 @@ export default function HeroSection() {
                 preload="auto"
                 controls={false}
                 disablePictureInPicture
+                onPlaying={() => setVideoStarted(true)}
                 onEnded={() => setVideoEnded(true)}
-                className="w-full h-full object-cover lg:object-contain object-center mix-blend-lighten pointer-events-none select-none"
+                className={`w-full h-full object-cover lg:object-contain object-center mix-blend-lighten pointer-events-none select-none transition-opacity duration-300 ${
+                  videoStarted ? 'opacity-100' : 'opacity-0'
+                }`}
               />
             </motion.div>
           )}
