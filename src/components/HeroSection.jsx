@@ -9,11 +9,13 @@ export default function HeroSection() {
   const videoRef = useRef(null);
   const [videoEnded, setVideoEnded] = useState(false);
 
-  // Garantiza reproducción inmediata al montar en iOS/Android/Desktop
+  // Garantiza reproducción inmediata al montar; si iOS la bloquea (ej. ahorro de batería), muestra el logo directo
   useEffect(() => {
     const video = videoRef.current;
     if (video && !videoEnded) {
-      video.play().catch(() => {});
+      video.play().catch(() => {
+        setVideoEnded(true);
+      });
     }
   }, [videoEnded]);
 
@@ -51,8 +53,10 @@ export default function HeroSection() {
                 muted
                 playsInline
                 preload="auto"
+                controls={false}
+                disablePictureInPicture
                 onEnded={() => setVideoEnded(true)}
-                className="w-full h-full object-cover lg:object-contain object-center mix-blend-lighten"
+                className="w-full h-full object-cover lg:object-contain object-center mix-blend-lighten pointer-events-none select-none"
               />
             </motion.div>
           )}

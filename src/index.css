@@ -56,3 +56,13 @@
   /* Caret */
   input, textarea { caret-color: #FF3B1D; }
 }
+
+/* Hide iOS / Safari native video play overlay on background videos */
+video::-webkit-media-controls,
+video::-webkit-media-controls-start-playback-button,
+video::-webkit-media-controls-overlay-play-button,
+video::-webkit-media-controls-panel {
+  display: none !important;
+  -webkit-appearance: none !important;
+  opacity: 0 !important;
+}
