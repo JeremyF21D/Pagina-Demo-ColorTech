@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Plus, ChevronLeft, ChevronRight, Pipette } from 'lucide-react';
-import { oemColors, brands, years, quickAccessColors } from '../data/paintData';
+import { oemColors, brands, years } from '../data/paintData';
 import { SectionReveal, RevealItem } from './SectionReveal';
 
 const ease = [0.16, 1, 0.3, 1];
@@ -17,6 +17,8 @@ export default function OemColorFinder({ onAddToCart }) {
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
   const detailRef = useRef(null);
+  const touchStartRef = useRef(null);
+  const swipedRef = useRef(false);
 
   useEffect(() => {
     const onResize = () => setIsDesktop(window.innerWidth >= 1024);
@@ -66,20 +68,6 @@ export default function OemColorFinder({ onAddToCart }) {
     setActiveColor(null);
   }
 
-  function selectByCode(code) {
-    setPage(1);
-    if (query === code && activeColor?.code === code) {
-      setQuery('');
-      setActiveColor(null);
-      return;
-    }
-    setQuery(code);
-    setSelectedBrand('');
-    setSelectedYear('');
-    const found = oemColors.find(c => c.code === code);
-    if (found) setActiveColor(found);
-  }
-
   function goToPage(nextPage) {
     if (nextPage < 1 || nextPage > totalPages || nextPage === currentPage) return;
     setDirection(nextPage > currentPage ? 1 : -1);
@@ -87,12 +75,42 @@ export default function OemColorFinder({ onAddToCart }) {
   }
 
   function handleSelectColor(color) {
+    if (swipedRef.current) return;
     setActiveColor(color);
     // En móvil/tablet asegura que el panel de detalle sea visible sin scrollear hasta el fondo
     if (window.innerWidth < 1024) {
       setTimeout(() => {
         detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }, 60);
+    }
+  }
+
+  function handleTouchStart(e) {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+    };
+    swipedRef.current = false;
+  }
+
+  function handleTouchEnd(e) {
+    if (!touchStartRef.current || e.changedTouches.length === 0) return;
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+
+    // Cambia de página solo si el gesto es claramente horizontal
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      swipedRef.current = true;
+      setTimeout(() => {
+        swipedRef.current = false;
+      }, 120);
+      if (dx < 0) {
+        goToPage(currentPage + 1);
+      } else {
+        goToPage(currentPage - 1);
+      }
     }
   }
 
@@ -146,32 +164,10 @@ export default function OemColorFinder({ onAddToCart }) {
           </select>
         </RevealItem>
 
-        {/* Quick access pills + Pagination controls */}
-        <RevealItem className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-          <div className="flex flex-wrap gap-2">
-            {quickAccessColors.map(qc => {
-              const isActive = query.toLowerCase() === qc.code.toLowerCase();
-              return (
-                <button
-                  key={qc.code}
-                  onClick={() => selectByCode(qc.code)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-pill border text-xs font-medium transition-all duration-200
-                    ${isActive
-                      ? 'bg-[#FF3B1D] border-[#FF3B1D] text-white shadow-sm'
-                      : 'bg-[#FFFFFF] border-[#E2E8F0] text-[#09090B] hover:border-[#FF3B1D]/50 hover:shadow-sm'}`}
-                >
-                  <span
-                    className="w-3 h-3 rounded-full shrink-0 ring-1 ring-black/10"
-                    style={{ backgroundColor: qc.hex }}
-                  />
-                  {qc.label}
-                </button>
-              );
-            })}
-          </div>
-
+        {/* Pagination controls */}
+        <RevealItem className="flex items-center justify-end mb-6">
           {/* Horizontal carousel pagination bar */}
-          <div className="flex items-center gap-3 self-end md:self-auto shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             <span className="text-xs font-mono text-[#52525B]">
               {filtered.length} {filtered.length === 1 ? 'fórmula' : 'fórmulas'}
             </span>
@@ -225,8 +221,12 @@ export default function OemColorFinder({ onAddToCart }) {
         {/* Results grid (3x3) + sticky detail panel */}
         <RevealItem className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
 
-          {/* Paginated color cards with horizontal slide transition */}
-          <div className="overflow-hidden">
+          {/* Paginated color cards with horizontal slide & touch swipe */}
+          <div
+            className="overflow-hidden touch-pan-y select-none"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
             <AnimatePresence mode="wait" custom={direction}>
               <motion.div
                 key={`${currentPage}-${query}-${selectedBrand}-${selectedYear}`}

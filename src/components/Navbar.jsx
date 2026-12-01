@@ -35,19 +35,13 @@ export default function Navbar({ cartCount = 0, onCartClick, onSearchClick, onNa
         <a
           href="#inicio"
           onClick={(e) => handleLinkClick(e, '#inicio')}
-          className="flex items-center gap-3 shrink-0"
+          className="flex items-center shrink-0"
         >
-          <span className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center bg-[#FF3B1D] shrink-0">
-            <img
-              src="/logo-colortech.jpg"
-              alt="ColorTech"
-              className="w-full h-full object-cover scale-[1.18]"
-              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-            />
-          </span>
-          <span className="text-lg font-bold tracking-wide">
-            COLOR<span className="text-[#FF3B1D]">TECH</span>
-          </span>
+          <img
+            src="/LOGOCOLORTECH.png"
+            alt="ColorTech"
+            className="h-5 sm:h-6 md:h-7 w-auto object-contain"
+          />
         </a>
 
         {/* Desktop links */}
